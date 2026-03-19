@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>-NH-X | AI Website Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { min-height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background-color: #0f172a; color: #f8fafc; margin: 0; }
+        .workspace { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+        
+        /* Slide-up Chat Panel */
+        #chat-panel {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            background: rgba(15, 23, 42, 0.98);
+            backdrop-filter: blur(15px);
+            border-top: 2px solid #3b82f6;
+            transition: transform 0.4s ease-in-out;
+            z-index: 40;
+            height: 350px;
+            display: flex;
+            flex-direction: column;
+        }
+        .chat-hidden { transform: translateY(100%); }
+        .chat-visible { transform: translateY(0); }
+
+        .bubble { padding: 12px; border-radius: 12px; font-size: 13px; max-width: 85%; margin-bottom: 10px; line-height: 1.5; }
+        .user-bubble { background: #3b82f6; align-self: flex-end; color: white; border-bottom-right-radius: 2px; }
+        .ai-bubble { background: #1e293b; align-self: flex-start; border: 1px solid #334155; border-bottom-left-radius: 2px; color: #94a3b8; }
+        
+        iframe { background: white; width: 100%; height: 100%; border: none; }
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="flex flex-1 overflow-hidden h-full">
+        <aside id="sidebar" class="w-64 bg-slate-900 border-r border-slate-800 flex flex-col flex-shrink-0 absolute inset-y-0 left-0 -translate-x-full md:relative md:translate-x-0 transition-transform z-50">
+            <div class="p-5 border-b border-slate-800">
+                <h1 class="text-2xl font-black text-blue-500 tracking-tighter">-NH-X</h1>
+                <p class="text-[10px] text-slate-500 mt-1 uppercase font-bold tracking-widest">Ahmad Jafar | SANA Industry</p>
+                <button onclick="newProject()" class="w-full bg-blue-600 mt-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/20 active:scale-95">
+                    <i class="fas fa-plus"></i> New Project
+                </button>
+            </div>
+            <div id="project-list" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2"></div>
+            <div class="p-5 border-t border-slate-800 text-[10px] text-slate-500 text-center">
+                Powered by AI Technology
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col min-w-0 bg-slate-950">
+            <header class="h-16 border-b border-slate-800 flex items-center justify-between px-4 bg-slate-900/80 backdrop-blur-md">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="md:hidden text-slate-400 text-xl p-2"><i class="fas fa-bars"></i></button>
+                    <button onclick="toggleChat()" class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-xl text-xs font-bold text-blue-400 border border-blue-500/20 transition-all">
+                        <i class="fas fa-history text-sm"></i> Chat History
+                    </button>
+                </div>
+                
+                <div class="bg-slate-800 p-1 rounded-xl flex">
+                    <button id="v-prev" onclick="setView('preview')" class="px-5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white transition-all">Preview</button>
+                    <button id="v-code" onclick="setView('code')" class="px-5 py-1.5 rounded-lg text-xs font-bold text-slate-400 transition-all">Code</button>
+                </div>
+
+                <button onclick="downloadFile()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-2.5 rounded-xl transition-all active:scale-90">
+                    <i class="fas fa-download"></i>
+                </button>
+            </header>
+
+            <div class="workspace">
+                <div id="p-box" class="flex-1 h-full"><iframe id="preview-frame"></iframe></div>
+                <div id="c-box" class="flex-1 h-full hidden"><textarea id="code-editor" class="w-full h-full bg-slate-950 text-blue-100 p-6 font-mono text-sm outline-none leading-relaxed" spellcheck="false"></textarea></div>
+
+                <div id="chat-panel" class="chat-hidden shadow-2xl">
+                    <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-900">
+                        <span class="text-xs font-black text-blue-500 uppercase tracking-widest">Conversation Log</span>
+                        <button onclick="toggleChat()" class="bg-slate-800 hover:bg-red-500/20 hover:text-red-500 h-8 w-8 rounded-full transition-all flex items-center justify-center">
+                            <i class="fas fa-times text-xs"></i>
+                        </button>
+                    </div>
+                    <div id="chat-content" class="flex-1 overflow-y-auto p-5 flex flex-col custom-scroll">
+                        </div>
+                </div>
+
+                <div id="loader" class="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center hidden z-[60]">
+                    <div class="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                    <p class="mt-4 text-[10px] font-black text-blue-500 uppercase tracking-[0.3em] animate-pulse">NH-X is Coding...</p>
+                </div>
+            </div>
+
+            <footer class="p-5 bg-slate-900 border-t border-slate-800">
+                <div class="max-w-4xl mx-auto flex gap-4">
+                    <textarea id="user-input" rows="1" placeholder="Describe the changes you want..." class="flex-1 bg-slate-800 border border-slate-700 rounded-2xl p-4 text-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all resize-none shadow-inner"></textarea>
+                    <button onclick="generate()" class="bg-blue-600 hover:bg-blue-500 w-14 h-14 rounded-2xl flex items-center justify-center active:scale-90 transition-all shadow-lg shadow-blue-600/20 flex-shrink-0">
+                        <i class="fas fa-paper-plane text-xl"></i>
+                    </button>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <script>
+        // DIRECT INJECTED CONFIG
+        const CONFIG = {
+            API_URL: "https://openrouter.ai/api/v1/chat/completions",
+            API_KEY: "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",
+            MODEL: "stepfun/step-3.5-flash:free"
+        };
+
+        const SYSTEM_PROMPT = "You are a senior web developer. Return ONLY valid raw HTML code with Tailwind CSS. No markdown blocks, no explanations. Start directly with <!DOCTYPE html>.";
+        
+        let state = {
+            projects: JSON.parse(localStorage.getItem('nhx_final_p') || '[]'),
+            currentId: null,
+            isChatOpen: false
+        };
+
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('-translate-x-full'); }
+        
+        function toggleChat() {
+            state.isChatOpen = !state.isChatOpen;
+            const panel = document.getElementById('chat-panel');
+            panel.classList.toggle('chat-hidden', !state.isChatOpen);
+            panel.classList.toggle('chat-visible', state.isChatOpen);
+        }
+
+        function newProject() {
+            const id = 'p' + Date.now();
+            state.projects.unshift({ 
+                id, 
+                name: "New Website", 
+                code: "<!DOCTYPE html><html><body class='bg-slate-900 text-white flex items-center justify-center h-screen font-sans'><div><h1 class='text-4xl font-black mb-4'>-NH-X Builder</h1><p class='text-slate-400'>Ready for your first prompt.</p></div></body></html>", 
+                history: [] 
+            });
+            save(); loadProject(id);
+        }
+
+        function loadProject(id) {
+            state.currentId = id;
+            const p = state.projects.find(x => x.id === id);
+            document.getElementById('code-editor').value = p.code;
+            const frame = document.getElementById('preview-frame');
+            frame.contentWindow.document.open(); frame.contentWindow.document.write(p.code); frame.contentWindow.document.close();
+            renderHistory(p.history);
+            renderList();
+        }
+
+        function renderHistory(history) {
+            const cont = document.getElementById('chat-content');
+            cont.innerHTML = history.length ? history.map(h => `<div class="${h.role}-bubble bubble shadow-sm">${h.content}</div>`).join('') : '<p class="text-center text-slate-600 text-xs mt-20 italic">Conversation history is empty.</p>';
+            cont.scrollTop = cont.scrollHeight;
+        }
+
+        async function generate() {
+            const input = document.getElementById('user-input');
+            const prompt = input.value.trim();
+            if(!prompt) return;
+
+            const p = state.projects.find(x => x.id === state.currentId);
+            p.history.push({ role: 'user', content: prompt });
+            renderHistory(p.history);
+            
+            document.getElementById('loader').classList.remove('hidden');
+            input.value = "";
+
+            try {
+                const res = await fetch(CONFIG.API_URL, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${CONFIG.API_KEY}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model: CONFIG.MODEL,
+                        messages: [{role: "system", content: SYSTEM_PROMPT}, {role: "user", content: prompt}]
+                    })
+                });
+
+                // Anti-Crash Logic
+                const txt = await res.text();
+                if(!res.ok) { alert("API Error: " + txt); return; }
+                
+                const json = JSON.parse(txt);
+                let code = json.choices[0].message.content;
+                
+                // Cleanup markdown
+                code = code.replace(/```html|```/g, '').trim();
+                
+                p.code = code;
+                p.name = prompt.substring(0, 20) + "...";
+                p.history.push({ role: 'ai', content: "Design updated successfully." });
+                
+                save(); loadProject(state.currentId);
+            } catch (e) { alert("Fatal Error: " + e.message); }
+            finally { document.getElementById('loader').classList.add('hidden'); }
+        }
+
+        function setView(v) {
+            const isP = v === 'preview';
+            document.getElementById('p-box').classList.toggle('hidden', !isP);
+            document.getElementById('c-box').classList.toggle('hidden', isP);
+            document.getElementById('v-prev').className = isP ? "px-5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow-lg" : "px-5 py-1.5 rounded-lg text-xs font-bold text-slate-400";
+            document.getElementById('v-code').className = !isP ? "px-5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow-lg" : "px-5 py-1.5 rounded-lg text-xs font-bold text-slate-400";
+        }
+
+        function renderList() {
+            document.getElementById('project-list').innerHTML = state.projects.map(p => `
+                <div onclick="loadProject('${p.id}')" class="p-3 rounded-xl cursor-pointer text-sm transition-all flex items-center gap-3 ${state.currentId === p.id ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 font-bold' : 'text-slate-400 hover:bg-slate-800'}">
+                    <i class="fas fa-file-code"></i> <span class="truncate">${p.name}</span>
+                </div>
+            `).join('');
+        }
+
+        function save() { localStorage.setItem('nhx_final_p', JSON.stringify(state.projects)); }
+        
+        function downloadFile() {
+            const code = document.getElementById('code-editor').value;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([code], {type: 'text/html'}));
+            a.download = 'index.html'; a.click();
+        }
+
+        // Auto-run init
+        if(state.projects.length === 0) newProject(); else loadProject(state.projects[0].id);
+    </script>
+</body>
+</html>
